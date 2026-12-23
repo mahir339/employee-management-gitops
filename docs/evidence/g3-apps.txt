@@ -1,0 +1,35 @@
+=== Argo CD Applications ===
+NAME                      CLUSTER                         NAMESPACE          PROJECT  STATUS  HEALTH   SYNCPOLICY  CONDITIONS  REPO                                                     PATH                TARGET
+argocd/employee-mgmt-dev  https://kubernetes.default.svc  employee-mgmt-dev  default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+
+=== employee-mgmt-dev Details ===
+Name:               argocd/employee-mgmt-dev
+Project:            default
+Server:             https://kubernetes.default.svc
+Namespace:          employee-mgmt-dev
+URL:                http://argocd.localtest.me:8080/applications/employee-mgmt-dev
+Sources:
+- Repo:             https://github.com/mahir339/employee-management-k8s.git
+  Target:           main
+  Path:             helm/employee-mgmt
+  Helm Values:      $values/envs/dev/values.yaml
+- Repo:             https://github.com/mahir339/employee-management-gitops.git
+  Target:           main
+  Ref:              values
+SyncWindow:         Sync Allowed
+Sync Policy:        Automated (Prune)
+Sync Status:        Synced to main
+Health Status:      Healthy
+
+GROUP              KIND         NAMESPACE          NAME           STATUS  HEALTH   HOOK  MESSAGE
+apps               Deployment   employee-mgmt-dev  frontend       Synced  Healthy        deployment.apps/frontend configured
+                   ConfigMap    employee-mgmt-dev  app-config     Synced                 
+                   Service      employee-mgmt-dev  backend        Synced  Healthy        
+                   Service      employee-mgmt-dev  frontend       Synced  Healthy        
+                   Service      employee-mgmt-dev  mysql          Synced  Healthy        
+                   Service      employee-mgmt-dev  redis          Synced  Healthy        
+apps               Deployment   employee-mgmt-dev  backend        Synced  Healthy        
+apps               StatefulSet  employee-mgmt-dev  mysql          Synced  Healthy        
+apps               StatefulSet  employee-mgmt-dev  redis          Synced  Healthy        
+batch              Job          employee-mgmt-dev  db-migrate     Synced  Healthy        
+networking.k8s.io  Ingress      employee-mgmt-dev  employee-mgmt  Synced  Healthy        
