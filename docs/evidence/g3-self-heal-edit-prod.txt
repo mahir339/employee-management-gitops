@@ -1,0 +1,16 @@
+11:21:48Z Git value: frontend spec.replicas=3   (app Synced Healthy)
+11:21:48Z kubectl -n employee-mgmt-prod edit deployment/frontend   (replicas 3 -> 5)
+deployment.apps/frontend edited
+11:21:48Z spec.replicas=5
+11:21:49Z spec.replicas=3
+11:21:49Z REVERTED by Argo CD self-heal after 1s (limit: ~3 minutes)
+
+--- Deployment events
+6m48s       Normal   ScalingReplicaSet   deployment/frontend   Scaled up replica set frontend-6b6f6b8bc5 from 0 to 3
+1s          Normal   ScalingReplicaSet   deployment/frontend   Scaled up replica set frontend-6b6f6b8bc5 from 3 to 5
+1s          Normal   ScalingReplicaSet   deployment/frontend   Scaled down replica set frontend-6b6f6b8bc5 from 5 to 3
+
+--- Argo CD app after the test
+Sync Policy:        Automated (Prune)
+Sync Status:        Synced to main
+Health Status:      Healthy

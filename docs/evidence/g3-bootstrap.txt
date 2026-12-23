@@ -1,0 +1,24 @@
+=== ./bootstrap.sh stg prod  (2026-12-23 ~11:15Z)
+=== stg -> namespace employee-mgmt-stg
+namespace/employee-mgmt-stg created
+secret/db-credentials created
+application.argoproj.io/employee-mgmt-stg created
+=== prod -> namespace employee-mgmt-prod
+namespace/employee-mgmt-prod created
+secret/db-credentials created
+application.argoproj.io/employee-mgmt-prod created
+... (Argo CD sync progress lines omitted) ...
+apps               Deployment               employee-mgmt-prod  backend        Synced  Healthy        deployment.apps/backend created
+apps               StatefulSet              employee-mgmt-prod  mysql          Synced  Healthy        statefulset.apps/mysql created
+apps               StatefulSet              employee-mgmt-prod  redis          Synced  Healthy        statefulset.apps/redis created
+batch              Job                      employee-mgmt-prod  db-migrate     Synced  Healthy        job.batch/db-migrate created
+batch              CronJob                  employee-mgmt-prod  mysql-backup   Synced  Healthy        cronjob.batch/mysql-backup created
+networking.k8s.io  Ingress                  employee-mgmt-prod  employee-mgmt  Synced  Healthy        ingress.networking.k8s.io/employee-mgmt created
+
+=== after the first backup bound the mysql-backups PVCs
+=== argocd app list
+NAME                       CLUSTER                         NAMESPACE           PROJECT  STATUS  HEALTH   SYNCPOLICY  CONDITIONS  REPO                                                     PATH                TARGET
+argocd/employee-mgmt-dev   https://kubernetes.default.svc  employee-mgmt-dev   default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+argocd/employee-mgmt-prod  https://kubernetes.default.svc  employee-mgmt-prod  default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+argocd/employee-mgmt-stg   https://kubernetes.default.svc  employee-mgmt-stg   default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+

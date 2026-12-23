@@ -1,0 +1,94 @@
+=== 2026-12-23T11:21:44Z
+
+################ dev  (namespace employee-mgmt-dev)
+NAME                            READY   STATUS      RESTARTS   AGE
+pod/backend-59f98c6f7f-9czdd    1/1     Running     0          35m
+pod/db-migrate-9np56            0/1     Completed   0          35m
+pod/frontend-6b6f6b8bc5-f22rz   1/1     Running     0          35m
+pod/mysql-0                     1/1     Running     0          35m
+pod/redis-0                     1/1     Running     0          35m
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-mysql-0   Bound    pvc-76f7dfd7-28be-41b9-a882-015e2b7b814c   1Gi        RWO            standard       <unset>                 35m
+persistentvolumeclaim/data-redis-0   Bound    pvc-fbea07b2-8771-41b5-b7b7-d80a8278e091   1Gi        RWO            standard       <unset>                 35m
+
+NAME                                      CLASS   HOSTS                                           ADDRESS     PORTS   AGE
+ingress.networking.k8s.io/employee-mgmt   nginx   emp.dev.localtest.me,api.emp.dev.localtest.me   localhost   80      35m
+secret db-credentials keys: DB_PASSWORD, MYSQL_ROOT_PASSWORD, REDIS_PASSWORD
+backend: image=employee-backend:1.0.0 replicas=1
+frontend: image=employee-frontend:1.0.0 replicas=1
+GET http://emp.dev.localtest.me:8080/            -> 200
+GET http://emp.dev.localtest.me:8080/api/employees -> 200
+GET http://api.emp.dev.localtest.me:8080/api/version  -> {"version":"1.0.0","pod":"backend-59f98c6f7f-9czdd"}
+
+################ stg  (namespace employee-mgmt-stg)
+NAME                             READY   STATUS      RESTARTS   AGE
+pod/backend-6d8d4785d6-fsdt8     1/1     Running     0          6m45s
+pod/backend-6d8d4785d6-xspg5     1/1     Running     0          6m45s
+pod/db-migrate-g2lv2             0/1     Completed   0          6m45s
+pod/frontend-6b6f6b8bc5-4hzkr    1/1     Running     0          6m45s
+pod/frontend-6b6f6b8bc5-bg95h    1/1     Running     0          6m45s
+pod/mysql-0                      1/1     Running     0          6m45s
+pod/mysql-backup-initial-zlt42   0/1     Completed   0          55s
+pod/redis-0                      1/1     Running     0          6m45s
+
+NAME                                          REFERENCE            TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/backend   Deployment/backend   cpu: 5%/50%   2         4         2          6m45s
+
+NAME                                  MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/backend    1               N/A               1                     6m45s
+poddisruptionbudget.policy/frontend   1               N/A               1                     6m45s
+
+NAME                                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-mysql-0    Bound    pvc-16838d7d-1e2e-41ef-885f-edae2972ea86   2Gi        RWO            standard       <unset>                 6m45s
+persistentvolumeclaim/data-redis-0    Bound    pvc-61ed2741-af25-4aa1-b2b3-78db265acff3   1Gi        RWO            standard       <unset>                 6m45s
+persistentvolumeclaim/mysql-backups   Bound    pvc-19e855d8-cd55-410d-b824-e82e6d3308d4   1Gi        RWO            standard       <unset>                 6m45s
+
+NAME                                      CLASS   HOSTS                                           ADDRESS     PORTS   AGE
+ingress.networking.k8s.io/employee-mgmt   nginx   emp.stg.localtest.me,api.emp.stg.localtest.me   localhost   80      6m45s
+
+NAME                         SCHEDULE    TIMEZONE       SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/mysql-backup   0 3 * * *   Asia/Kolkata   False     0        <none>          6m45s
+secret db-credentials keys: DB_PASSWORD, MYSQL_ROOT_PASSWORD, REDIS_PASSWORD
+backend: image=employee-backend:1.0.0 replicas=2
+frontend: image=employee-frontend:1.0.0 replicas=2
+GET http://emp.stg.localtest.me:8080/            -> 200
+GET http://emp.stg.localtest.me:8080/api/employees -> 200
+GET http://api.emp.stg.localtest.me:8080/api/version  -> {"version":"1.0.0","pod":"backend-6d8d4785d6-xspg5"}
+
+################ prod  (namespace employee-mgmt-prod)
+NAME                             READY   STATUS      RESTARTS   AGE
+pod/backend-c79c8998c-5xvnc      1/1     Running     0          6m46s
+pod/backend-c79c8998c-84wx9      1/1     Running     0          6m46s
+pod/backend-c79c8998c-hknmx      1/1     Running     0          6m46s
+pod/db-migrate-wwdbm             0/1     Completed   0          6m46s
+pod/frontend-6b6f6b8bc5-lzjzw    1/1     Running     0          6m46s
+pod/frontend-6b6f6b8bc5-qczlp    1/1     Running     0          6m46s
+pod/frontend-6b6f6b8bc5-xchsn    1/1     Running     0          6m46s
+pod/mysql-0                      1/1     Running     0          6m46s
+pod/mysql-backup-initial-9tfjb   0/1     Completed   0          57s
+pod/redis-0                      1/1     Running     0          6m46s
+
+NAME                                          REFERENCE            TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/backend   Deployment/backend   cpu: 2%/50%   3         8         3          6m46s
+
+NAME                                  MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+poddisruptionbudget.policy/backend    1               N/A               2                     6m47s
+poddisruptionbudget.policy/frontend   1               N/A               2                     6m47s
+
+NAME                                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-mysql-0    Bound    pvc-60c64b74-0c5f-42c8-a838-9dcfe66b1c8b   5Gi        RWO            standard       <unset>                 6m46s
+persistentvolumeclaim/data-redis-0    Bound    pvc-6bce4026-4207-4343-91ed-efd242b3b622   1Gi        RWO            standard       <unset>                 6m46s
+persistentvolumeclaim/mysql-backups   Bound    pvc-9c652b80-44ae-4fa2-bebf-561145fd47cb   5Gi        RWO            standard       <unset>                 6m46s
+
+NAME                                      CLASS   HOSTS                                   ADDRESS     PORTS   AGE
+ingress.networking.k8s.io/employee-mgmt   nginx   emp.localtest.me,api.emp.localtest.me   localhost   80      6m46s
+
+NAME                         SCHEDULE    TIMEZONE       SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/mysql-backup   0 2 * * *   Asia/Kolkata   False     0        <none>          6m46s
+secret db-credentials keys: DB_PASSWORD, MYSQL_ROOT_PASSWORD, REDIS_PASSWORD
+backend: image=employee-backend:1.0.0 replicas=3
+frontend: image=employee-frontend:1.0.0 replicas=3
+GET http://emp.localtest.me:8080/            -> 200
+GET http://emp.localtest.me:8080/api/employees -> 200
+GET http://api.emp.localtest.me:8080/api/version  -> {"version":"1.0.0","pod":"backend-c79c8998c-hknmx"}

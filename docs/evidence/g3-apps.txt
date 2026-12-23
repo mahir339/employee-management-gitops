@@ -1,8 +1,18 @@
-=== Argo CD Applications ===
-NAME                      CLUSTER                         NAMESPACE          PROJECT  STATUS  HEALTH   SYNCPOLICY  CONDITIONS  REPO                                                     PATH                TARGET
-argocd/employee-mgmt-dev  https://kubernetes.default.svc  employee-mgmt-dev  default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+=== 2026-12-23T11:21:43Z  context: kind-emp-week2
 
-=== employee-mgmt-dev Details ===
+=== argocd app list
+NAME                       CLUSTER                         NAMESPACE           PROJECT  STATUS  HEALTH   SYNCPOLICY  CONDITIONS  REPO                                                     PATH                TARGET
+argocd/employee-mgmt-dev   https://kubernetes.default.svc  employee-mgmt-dev   default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+argocd/employee-mgmt-prod  https://kubernetes.default.svc  employee-mgmt-prod  default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+argocd/employee-mgmt-stg   https://kubernetes.default.svc  employee-mgmt-stg   default  Synced  Healthy  Auto-Prune  <none>      https://github.com/mahir339/employee-management-k8s.git  helm/employee-mgmt  main
+
+=== sync policy as stored in the cluster
+APP                  SYNC     HEALTH    PRUNE   SELF-HEAL   OPTIONS                  REVISIONS
+employee-mgmt-dev    Synced   Healthy   true    true        [CreateNamespace=true]   [03c65c7aa2de7e6487faa8bd24d98a5603860831 31e8e692649408790176449b86d6ab59f24ad29b]
+employee-mgmt-prod   Synced   Healthy   true    true        [CreateNamespace=true]   [03c65c7aa2de7e6487faa8bd24d98a5603860831 31e8e692649408790176449b86d6ab59f24ad29b]
+employee-mgmt-stg    Synced   Healthy   true    true        [CreateNamespace=true]   [03c65c7aa2de7e6487faa8bd24d98a5603860831 31e8e692649408790176449b86d6ab59f24ad29b]
+
+=== argocd app get employee-mgmt-dev
 Name:               argocd/employee-mgmt-dev
 Project:            default
 Server:             https://kubernetes.default.svc
@@ -33,3 +43,77 @@ apps               StatefulSet  employee-mgmt-dev  mysql          Synced  Health
 apps               StatefulSet  employee-mgmt-dev  redis          Synced  Healthy        
 batch              Job          employee-mgmt-dev  db-migrate     Synced  Healthy        
 networking.k8s.io  Ingress      employee-mgmt-dev  employee-mgmt  Synced  Healthy        
+
+=== argocd app get employee-mgmt-stg
+Name:               argocd/employee-mgmt-stg
+Project:            default
+Server:             https://kubernetes.default.svc
+Namespace:          employee-mgmt-stg
+URL:                http://argocd.localtest.me:8080/applications/employee-mgmt-stg
+Sources:
+- Repo:             https://github.com/mahir339/employee-management-k8s.git
+  Target:           main
+  Path:             helm/employee-mgmt
+  Helm Values:      $values/envs/stg/values.yaml
+- Repo:             https://github.com/mahir339/employee-management-gitops.git
+  Target:           main
+  Ref:              values
+SyncWindow:         Sync Allowed
+Sync Policy:        Automated (Prune)
+Sync Status:        Synced to main
+Health Status:      Healthy
+
+GROUP              KIND                     NAMESPACE          NAME           STATUS  HEALTH   HOOK  MESSAGE
+batch              CronJob                  employee-mgmt-stg  mysql-backup   Synced  Healthy        cronjob.batch/mysql-backup unchanged
+networking.k8s.io  Ingress                  employee-mgmt-stg  employee-mgmt  Synced  Healthy        ingress.networking.k8s.io/employee-mgmt unchanged
+                   ConfigMap                employee-mgmt-stg  app-config     Synced                 
+                   PersistentVolumeClaim    employee-mgmt-stg  mysql-backups  Synced  Healthy        
+                   Service                  employee-mgmt-stg  backend        Synced  Healthy        
+                   Service                  employee-mgmt-stg  frontend       Synced  Healthy        
+                   Service                  employee-mgmt-stg  mysql          Synced  Healthy        
+                   Service                  employee-mgmt-stg  redis          Synced  Healthy        
+apps               Deployment               employee-mgmt-stg  backend        Synced  Healthy        
+apps               Deployment               employee-mgmt-stg  frontend       Synced  Healthy        
+apps               StatefulSet              employee-mgmt-stg  mysql          Synced  Healthy        
+apps               StatefulSet              employee-mgmt-stg  redis          Synced  Healthy        
+autoscaling        HorizontalPodAutoscaler  employee-mgmt-stg  backend        Synced  Healthy        
+batch              Job                      employee-mgmt-stg  db-migrate     Synced  Healthy        
+policy             PodDisruptionBudget      employee-mgmt-stg  backend        Synced  Healthy        
+policy             PodDisruptionBudget      employee-mgmt-stg  frontend       Synced  Healthy        
+
+=== argocd app get employee-mgmt-prod
+Name:               argocd/employee-mgmt-prod
+Project:            default
+Server:             https://kubernetes.default.svc
+Namespace:          employee-mgmt-prod
+URL:                http://argocd.localtest.me:8080/applications/employee-mgmt-prod
+Sources:
+- Repo:             https://github.com/mahir339/employee-management-k8s.git
+  Target:           main
+  Path:             helm/employee-mgmt
+  Helm Values:      $values/envs/prod/values.yaml
+- Repo:             https://github.com/mahir339/employee-management-gitops.git
+  Target:           main
+  Ref:              values
+SyncWindow:         Sync Allowed
+Sync Policy:        Automated (Prune)
+Sync Status:        Synced to main
+Health Status:      Healthy
+
+GROUP              KIND                     NAMESPACE           NAME           STATUS  HEALTH   HOOK  MESSAGE
+policy             PodDisruptionBudget      employee-mgmt-prod  backend        Synced  Healthy        poddisruptionbudget.policy/backend created
+policy             PodDisruptionBudget      employee-mgmt-prod  frontend       Synced  Healthy        poddisruptionbudget.policy/frontend created
+                   ConfigMap                employee-mgmt-prod  app-config     Synced                 configmap/app-config created
+                   PersistentVolumeClaim    employee-mgmt-prod  mysql-backups  Synced  Healthy        persistentvolumeclaim/mysql-backups created
+                   Service                  employee-mgmt-prod  mysql          Synced  Healthy        service/mysql created
+                   Service                  employee-mgmt-prod  redis          Synced  Healthy        service/redis created
+                   Service                  employee-mgmt-prod  backend        Synced  Healthy        service/backend created
+                   Service                  employee-mgmt-prod  frontend       Synced  Healthy        service/frontend created
+apps               Deployment               employee-mgmt-prod  frontend       Synced  Healthy        deployment.apps/frontend created
+apps               Deployment               employee-mgmt-prod  backend        Synced  Healthy        deployment.apps/backend created
+autoscaling        HorizontalPodAutoscaler  employee-mgmt-prod  backend        Synced  Healthy        horizontalpodautoscaler.autoscaling/backend created
+apps               StatefulSet              employee-mgmt-prod  mysql          Synced  Healthy        statefulset.apps/mysql created
+apps               StatefulSet              employee-mgmt-prod  redis          Synced  Healthy        statefulset.apps/redis created
+batch              Job                      employee-mgmt-prod  db-migrate     Synced  Healthy        job.batch/db-migrate created
+batch              CronJob                  employee-mgmt-prod  mysql-backup   Synced  Healthy        cronjob.batch/mysql-backup created
+networking.k8s.io  Ingress                  employee-mgmt-prod  employee-mgmt  Synced  Healthy        ingress.networking.k8s.io/employee-mgmt created
