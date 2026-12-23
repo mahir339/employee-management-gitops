@@ -1,0 +1,30 @@
+# prod: namespace employee-mgmt-prod. More replicas, more headroom, longer backups.
+image:
+  tag: "1.0.0"
+
+ingress:
+  hosts:
+    app: emp.localtest.me
+    api: api.emp.localtest.me
+
+backend:
+  autoscaling:
+    minReplicas: 3
+    maxReplicas: 8
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }
+    limits: { cpu: "1", memory: 512Mi }
+  config:
+    cacheTtlSeconds: 60
+    corsAllowedOrigins:
+      - http://emp.localtest.me:8080   # no localhost dev origin in prod
+
+frontend:
+  replicaCount: 3
+
+mysql:
+  storage: 5Gi
+
+backup:
+  keep: 14
+  storage: 5Gi

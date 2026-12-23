@@ -1,0 +1,31 @@
+# dev: namespace employee-mgmt-dev. Smallest footprint: 1 pod each, no HPA,
+# no PDBs (with 1 pod, minAvailable 1 would block every node drain), no backups.
+image:
+  tag: "1.0.0"
+
+ingress:
+  hosts:
+    app: emp.dev.localtest.me
+    api: api.emp.dev.localtest.me
+
+backend:
+  replicaCount: 1
+  autoscaling:
+    enabled: false
+  config:
+    cacheTtlSeconds: 5           # see changes almost at once while developing
+    corsAllowedOrigins:
+      - http://emp.dev.localtest.me:8080
+      - http://localhost:5173
+
+frontend:
+  replicaCount: 1
+
+pdb:
+  enabled: false
+
+mysql:
+  storage: 1Gi
+
+backup:
+  enabled: false
