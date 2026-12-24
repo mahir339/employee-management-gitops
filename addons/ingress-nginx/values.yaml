@@ -1,0 +1,36 @@
+controller:
+  kind: Deployment
+  updateStrategy:
+    type: Recreate                 # Frees hostPorts 80/443 before starting a replacement pod
+
+  hostPort:
+    enabled: true                  # Binds directly to node ports 80/443 (mapped to host 8080/8443 by kind)
+    ports:
+      http: 80
+      https: 443
+
+  service:
+    type: NodePort                 # Matches kind's standard ingress-nginx setup (no LoadBalancer IP)
+
+  publishService:
+    enabled: false                 # Disable LB address lookup so publish-status-address takes effect
+
+  extraArgs:
+    publish-status-address: localhost  # Makes `kubectl get ingress` show ADDRESS=localhost
+
+  watchIngressWithoutClass: true   # Matches your existing cluster controller flag
+
+  nodeSelector:
+    ingress-ready: "true"          # Schedules only on the kind control-plane node with extraPortMappings
+    kubernetes.io/os: linux
+
+  tolerations:
+    - key: node-role.kubernetes.io/master
+      operator: Equal
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Equal
+      effect: NoSchedule
+
+  admissionWebhooks:
+    enabled: false                 # Avoids pre/post-install webhook hook timing issues on fresh kind bootstrap 

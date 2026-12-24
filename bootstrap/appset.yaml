@@ -1,0 +1,70 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: cluster-bootstrap                  # Single root resource that generates all 3 Applications
+  namespace: argocd                        # Must live in the argocd namespace
+spec:
+  goTemplate: true                         # Enables Go templating for {{ .field }} expressions
+  goTemplateOptions: ["missingkey=error"]  # Fails fast on typos instead of substituting blank text
+  generators:
+    - list:
+        elements:
+          - name: ingress-nginx
+            namespace: ingress-nginx
+            repoURL: https://kubernetes.github.io/ingress-nginx
+            targetRevision: "4.15.1"
+            sourceType: helm
+            chartOrPath: ingress-nginx
+            valuesFile: addons/ingress-nginx/values.yaml
+          - name: metrics-server
+            namespace: kube-system
+            repoURL: https://kubernetes-sigs.github.io/metrics-server/
+            targetRevision: "3.12.2"
+            sourceType: helm
+            chartOrPath: metrics-server
+            valuesFile: addons/metrics-server/values.yaml
+          - name: employee-mgmt-dev
+            namespace: employee-mgmt-dev
+            repoURL: https://github.com/mahir339/employee-management-k8s.git
+            targetRevision: main
+            sourceType: git
+            chartOrPath: helm/employee-mgmt
+            valuesFile: envs/dev/values.yaml
+  template:
+    metadata:
+      name: "{{ .name }}"                  # Generates Application names matching each element
+      namespace: argocd
+    spec:
+      project: default
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ .namespace }}"
+      syncPolicy:
+        automated:
+          prune: true                      # Removes cluster objects deleted from Git
+          selfHeal: true                   # Reverts manual kubectl drift back to Git
+        syncOptions:
+          - CreateNamespace=true           # Creates ingress-nginx & employee-mgmt-dev; leaves kube-system alone
+        retry:
+          limit: 5                         # Retries transient startup races on a fresh cluster
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m
+  templatePatch: |
+    spec:
+      sources:
+        - repoURL: {{ .repoURL }}
+          targetRevision: "{{ .targetRevision }}"
+          {{- if eq .sourceType "helm" }}
+          chart: {{ .chartOrPath }}
+          {{- else }}
+          path: {{ .chartOrPath }}
+          {{- end }}
+          helm:
+            releaseName: {{ .name }}
+            valueFiles:
+              - $values/{{ .valuesFile }}
+        - repoURL: https://github.com/mahir339/employee-management-gitops.git
+          targetRevision: main
+          ref: values
