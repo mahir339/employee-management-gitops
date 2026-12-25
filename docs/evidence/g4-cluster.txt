@@ -1,0 +1,90 @@
+# G-4 cluster state - 2026-12-25T06:14:16Z - cluster emp-g4
+
+== nodes ==
+NAME                   STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION                              CONTAINER-RUNTIME
+emp-g4-control-plane   Ready    control-plane   23h   v1.37.0   172.18.0.2    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+emp-g4-worker          Ready    <none>          23h   v1.37.0   172.18.0.8    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+emp-g4-worker2         Ready    <none>          23h   v1.37.0   172.18.0.6    <none>        Debian GNU/Linux 13 (trixie)   6.18.58.1-microsoft-standard-WSL2 (amd64)   containerd://2.3.4
+
+== Argo CD ==
+NAME                                                READY   STATUS    RESTARTS   AGE
+argocd-application-controller-0                     1/1     Running   0          3m7s
+argocd-applicationset-controller-66bb86dc56-nps87   1/1     Running   0          3m7s
+argocd-dex-server-6b9fc4dcb5-22x78                  1/1     Running   0          3m7s
+argocd-notifications-controller-b9879b4f4-fnq96     1/1     Running   0          3m7s
+argocd-redis-858d85dc4f-7tpl4                       1/1     Running   0          3m7s
+argocd-repo-server-bbbd46774-gld6l                  1/1     Running   0          3m7s
+argocd-server-6d855cd9cb-bhg8d                      1/1     Running   0          3m6s
+
+server.insecure = true
+version: {"Version":"v3.6.7"}
+
+== add-on 1: ingress-nginx (runs on the ingress-ready control-plane node) ==
+NAME                                       READY   STATUS    RESTARTS   AGE    IP           NODE                   NOMINATED NODE   READINESS GATES
+ingress-nginx-controller-cfcd56788-9bqkn   1/1     Running   0          116s   10.244.0.5   emp-g4-control-plane   <none>           <none>
+
+NAME                       TYPE       CLUSTER-IP     EXTERNAL-IP   PORT(S)                      AGE
+ingress-nginx-controller   NodePort   10.96.151.21   <none>        80:32089/TCP,443:32571/TCP   116s
+
+NAME    CONTROLLER             PARAMETERS   AGE
+nginx   k8s.io/ingress-nginx   <none>       116s
+
+== add-on 2: metrics-server ==
+NAME             READY   UP-TO-DATE   AVAILABLE   AGE
+metrics-server   1/1     1            1           118s
+
+NAME                     SERVICE                      AVAILABLE   AGE
+v1beta1.metrics.k8s.io   kube-system/metrics-server   True        119s
+
+NAME                   CPU(cores)   CPU(%)   MEMORY(bytes)   MEMORY(%)   
+emp-g4-control-plane   310m         1%       1218Mi          15%         
+emp-g4-worker          146m         0%       831Mi           10%         
+emp-g4-worker2         134m         0%       757Mi           9%          
+
+NAME                        CPU(cores)   MEMORY(bytes)   
+backend-59f98c6f7f-vpkr4    7m           48Mi            
+frontend-6b6f6b8bc5-4flwn   1m           15Mi            
+mysql-0                     24m          194Mi           
+redis-0                     19m          4Mi             
+
+== application: employee-mgmt-dev ==
+NAME                            READY   STATUS      RESTARTS   AGE
+pod/backend-59f98c6f7f-vpkr4    1/1     Running     0          2m
+pod/db-migrate-rntkg            0/1     Completed   0          2m
+pod/frontend-6b6f6b8bc5-4flwn   1/1     Running     0          2m
+pod/mysql-0                     1/1     Running     0          2m
+pod/redis-0                     1/1     Running     0          2m
+
+NAME               TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/backend    ClusterIP   10.96.107.219   <none>        8000/TCP   2m
+service/frontend   ClusterIP   10.96.42.202    <none>        80/TCP     2m
+service/mysql      ClusterIP   None            <none>        3306/TCP   2m
+service/redis      ClusterIP   None            <none>        6379/TCP   2m
+
+NAME                                      CLASS   HOSTS                                           ADDRESS     PORTS   AGE
+ingress.networking.k8s.io/employee-mgmt   nginx   emp.dev.localtest.me,api.emp.dev.localtest.me   localhost   80      2m
+
+NAME                                 STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/data-mysql-0   Bound    pvc-678aa85b-409c-4fac-a313-9b04d77f2ab6   1Gi        RWO            standard       <unset>                 2m
+persistentvolumeclaim/data-redis-0   Bound    pvc-bab90ad4-7d2a-444a-904a-569325c2725b   1Gi        RWO            standard       <unset>                 2m
+
+NAME                   STATUS     COMPLETIONS   DURATION   AGE
+job.batch/db-migrate   Complete   1/1           50s        2m
+
+Secret db-credentials keys (names only, never values):
+  DB_PASSWORD
+  MYSQL_ROOT_PASSWORD
+  REDIS_PASSWORD
+
+images:
+  backend-59f98c6f7f-vpkr4: employee-backend:1.0.0
+  db-migrate-rntkg: employee-backend:1.0.0
+  frontend-6b6f6b8bc5-4flwn: employee-frontend:1.0.0
+  mysql-0: mysql:8.4
+  redis-0: redis:7.4-alpine
+
+== HTTP through ingress-nginx (host port 8080) ==
+UI   http://emp.dev.localtest.me:8080/                   -> 200
+API  http://api.emp.dev.localtest.me:8080/health         -> 200
+API  http://api.emp.dev.localtest.me:8080/api/employees  -> 200  (6 employees)
+Argo CD UI http://argocd.localtest.me:8080/              -> 200

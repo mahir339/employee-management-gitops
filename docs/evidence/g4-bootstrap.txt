@@ -1,0 +1,57 @@
+
+=== [06:11:03Z] 0. kind cluster emp-g4  (kubeconfig: .kube/emp-g4.kubeconfig)
+cluster exists - reusing it
+node/emp-g4-control-plane condition met
+node/emp-g4-worker condition met
+node/emp-g4-worker2 condition met
+employee-backend:1.0.0 already on every node
+employee-frontend:1.0.0 already on every node
+
+=== [06:11:05Z] 1. Argo CD v3.6.7
+namespace/argocd created
+install.yaml applied
+customresourcedefinition.apiextensions.k8s.io/applications.argoproj.io condition met
+customresourcedefinition.apiextensions.k8s.io/applicationsets.argoproj.io condition met
+configmap/argocd-cmd-params-cm patched
+deployment.apps/argocd-server restarted
+Waiting for deployment "argocd-server" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "argocd-server" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "argocd-server" rollout to finish: 1 old replicas are pending termination...
+deployment "argocd-server" successfully rolled out
+deployment "argocd-repo-server" successfully rolled out
+deployment "argocd-applicationset-controller" successfully rolled out
+deployment "argocd-redis" successfully rolled out
+partitioned roll out complete: 1 new pods have been updated...
+
+=== [06:12:13Z] 2. namespace employee-mgmt-dev + Secret db-credentials
+namespace/employee-mgmt-dev created
+secret/db-credentials created
+
+=== [06:12:14Z] 3. ROOT: kubectl apply -f bootstrap/appset.yaml
+applicationset.argoproj.io/cluster-bootstrap created
+
+=== [06:12:14Z] 4. waiting for the generated Applications to be Synced + Healthy
+[06:12:15Z]  ingress-nginx=/  metrics-server=/  employee-mgmt-dev=/
+[06:12:25Z]  ingress-nginx=Synced/Progressing  metrics-server=Synced/Progressing  employee-mgmt-dev=Synced/Progressing
+[06:12:36Z]  ingress-nginx=Synced/Progressing  metrics-server=Synced/Progressing  employee-mgmt-dev=Synced/Progressing
+[06:12:46Z]  ingress-nginx=Synced/Progressing  metrics-server=Synced/Progressing  employee-mgmt-dev=Synced/Progressing
+[06:12:57Z]  ingress-nginx=Synced/Progressing  metrics-server=Synced/Healthy  employee-mgmt-dev=Synced/Progressing
+[06:13:08Z]  ingress-nginx=Synced/Healthy  metrics-server=Synced/Healthy  employee-mgmt-dev=Synced/Progressing
+[06:13:18Z]  ingress-nginx=Synced/Healthy  metrics-server=Synced/Healthy  employee-mgmt-dev=Synced/Healthy
+
+=== [06:13:18Z] 5. Argo CD UI Ingress -> http://argocd.localtest.me:8080
+ingress.networking.k8s.io/argocd-server-ingress created
+
+=== [06:13:18Z] result
+NAME                                           AGE
+applicationset.argoproj.io/cluster-bootstrap   65s
+
+NAME                                        SYNC STATUS   HEALTH STATUS
+application.argoproj.io/employee-mgmt-dev   Synced        Healthy
+application.argoproj.io/ingress-nginx       Synced        Healthy
+application.argoproj.io/metrics-server      Synced        Healthy
+
+root applied -> all 3 Applications Synced + Healthy: 65 s
+whole script (incl. Argo CD install):                136 s
+UI:  http://emp.dev.localtest.me:8080    API: http://api.emp.dev.localtest.me:8080/api/employees
+Argo CD: http://argocd.localtest.me:8080 (user admin; first password is in Secret argocd-initial-admin-secret)

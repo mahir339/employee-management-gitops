@@ -1,0 +1,67 @@
+# G-4 root ApplicationSet + generated Applications - 2026-12-25T06:14:14Z - cluster emp-g4
+
+== root: ApplicationSet (the only GitOps object applied by hand) ==
+NAME                AGE
+cluster-bootstrap   2m
+
+ErrorOccurred=False  (ApplicationSetUpToDate)
+ParametersGenerated=True  (ParametersGenerated)
+ResourcesUpToDate=True  (ApplicationSetUpToDate)
+
+== Applications it generated (ownerReference = the ApplicationSet) ==
+NAME               OWNER                             SYNC    HEALTH   REVISIONS
+employee-mgmt-dev  ApplicationSet/cluster-bootstrap  Synced  Healthy  ["746d836d7400f325b7387308968dfd6cd98ab078","103237c90934c441c30b3d73c2a42c02e06817b0"]
+ingress-nginx      ApplicationSet/cluster-bootstrap  Synced  Healthy  ["4.15.1","103237c90934c441c30b3d73c2a42c02e06817b0"]
+metrics-server     ApplicationSet/cluster-bootstrap  Synced  Healthy  ["3.12.2","103237c90934c441c30b3d73c2a42c02e06817b0"]
+
+== where each one comes from + sync policy ==
+employee-mgmt-dev
+  source: https://github.com/mahir339/employee-management-k8s.git helm/employee-mgmt @ main
+  values: $values/envs/dev/values.yaml  (ref values = https://github.com/mahir339/employee-management-gitops.git @ main)
+  dest:   employee-mgmt-dev
+  policy: prune=true selfHeal=true options=["CreateNamespace=true"] retry.limit=5
+ingress-nginx
+  source: https://kubernetes.github.io/ingress-nginx ingress-nginx @ 4.15.1
+  values: $values/addons/ingress-nginx/values.yaml  (ref values = https://github.com/mahir339/employee-management-gitops.git @ main)
+  dest:   ingress-nginx
+  policy: prune=true selfHeal=true options=["CreateNamespace=true"] retry.limit=5
+metrics-server
+  source: https://kubernetes-sigs.github.io/metrics-server/ metrics-server @ 3.12.2
+  values: $values/addons/metrics-server/values.yaml  (ref values = https://github.com/mahir339/employee-management-gitops.git @ main)
+  dest:   kube-system
+  policy: prune=true selfHeal=true options=["CreateNamespace=true"] retry.limit=5
+
+== resources of ingress-nginx (sync status) ==
+ConfigMap/ingress-nginx-controller   Synced
+Service/ingress-nginx-controller     Synced
+ServiceAccount/ingress-nginx         Synced
+Deployment/ingress-nginx-controller  Synced
+IngressClass/nginx                   Synced
+ClusterRole/ingress-nginx            Synced
+ClusterRoleBinding/ingress-nginx     Synced
+Role/ingress-nginx                   Synced
+RoleBinding/ingress-nginx            Synced
+
+== resources of metrics-server (sync status) ==
+Service/metrics-server                                   Synced
+ServiceAccount/metrics-server                            Synced
+APIService/v1beta1.metrics.k8s.io                        Synced
+Deployment/metrics-server                                Synced
+ClusterRole/system:metrics-server                        Synced
+ClusterRole/system:metrics-server-aggregated-reader      Synced
+ClusterRoleBinding/metrics-server:system:auth-delegator  Synced
+ClusterRoleBinding/system:metrics-server                 Synced
+RoleBinding/metrics-server-auth-reader                   Synced
+
+== resources of employee-mgmt-dev (sync status) ==
+ConfigMap/app-config   Synced
+Service/backend        Synced
+Service/frontend       Synced
+Service/mysql          Synced
+Service/redis          Synced
+Deployment/backend     Synced
+Deployment/frontend    Synced
+StatefulSet/mysql      Synced
+StatefulSet/redis      Synced
+Job/db-migrate         Synced
+Ingress/employee-mgmt  Synced
