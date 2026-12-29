@@ -1,0 +1,11 @@
+# BEFORE merge - 2026-12-29T04:30:16Z
+app employee-mgmt-dev: Synced/Healthy  revisions=["9be9b47de9f2741494449651fab637db4fdbf0c4","3455ac5d0ece18134ac0cc43b424893512fbdd80"]
+POD                         IMAGE                     PHASE
+backend-59f98c6f7f-vpkr4    employee-backend:1.0.0    Running
+db-migrate-1-0-0-jpcq6      employee-backend:1.0.0    Succeeded
+frontend-6b6f6b8bc5-4flwn   employee-frontend:1.0.0   Running
+mysql-0                     mysql:8.4                 Running
+redis-0                     redis:7.4-alpine          Running
+NAME               STATUS     COMPLETIONS   DURATION   AGE
+db-migrate-1-0-0   Complete   1/1           7s         9m10s
+GET /api/version -> {"version":"1.0.0","pod":"backend-59f98c6f7f-vpkr4"}

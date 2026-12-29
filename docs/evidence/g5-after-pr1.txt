@@ -1,0 +1,22 @@
+# AFTER merge - watching from 2026-12-29T04:33:45Z for backend image ghcr.io/mahir339/employee-backend:9be9b47de9f2741494449651fab637db4fdbf0c4
+[04:33:45Z +0s] Synced/Healthy gitops-rev=3455ac5d0ece18134ac0cc43b424893512fbdd80 backend-image=employee-backend:1.0.0 updated/ready=1/1
+[04:36:52Z +187s] Synced/Progressing gitops-rev=7342e6c0841bb5b7ab85f640034514218dcc82b8 backend-image=employee-backend:9be9b47de9f2741494449651fab637db4fdbf0c4 updated/ready=1/1
+[04:37:03Z +198s] Synced/Healthy gitops-rev=7342e6c0841bb5b7ab85f640034514218dcc82b8 backend-image=employee-backend:9be9b47de9f2741494449651fab637db4fdbf0c4 updated/ready=1/1
+
+DEPLOYED after 198s of watching
+
+app employee-mgmt-dev: Synced/Healthy  revisions=["9be9b47de9f2741494449651fab637db4fdbf0c4","7342e6c0841bb5b7ab85f640034514218dcc82b8"]
+POD                                                         IMAGE                                                                         PHASE
+backend-694fcc485b-j7v6k                                    ghcr.io/mahir339/employee-backend:9be9b47de9f2741494449651fab637db4fdbf0c4    Running
+db-migrate-9be9b47de9f2741494449651fab637db4fdbf0c4-hp2qz   ghcr.io/mahir339/employee-backend:9be9b47de9f2741494449651fab637db4fdbf0c4    Succeeded
+frontend-9686986cd-rk492                                    ghcr.io/mahir339/employee-frontend:9be9b47de9f2741494449651fab637db4fdbf0c4   Running
+mysql-0                                                     mysql:8.4                                                                     Running
+redis-0                                                     redis:7.4-alpine                                                              Running
+NAME                                                  STATUS     COMPLETIONS   DURATION   AGE
+db-migrate-9be9b47de9f2741494449651fab637db4fdbf0c4   Complete   1/1           15s        20s
+GET /api/version -> {"version":"9be9b47de9f2741494449651fab637db4fdbf0c4","pod":"backend-694fcc485b-j7v6k"}
+GET UI / -> 200   GET /api/employees -> 200
+
+Argo CD history (operation that deployed it):
+  id=1 deployedAt=2026-12-29T04:21:06Z revisions=["97e04c1e6ff1e209258c8b306cf7d0824526e9f7","3455ac5d0ece18134ac0cc43b424893512fbdd80"]
+  id=2 deployedAt=2026-12-29T04:36:43Z revisions=["9be9b47de9f2741494449651fab637db4fdbf0c4","7342e6c0841bb5b7ab85f640034514218dcc82b8"]

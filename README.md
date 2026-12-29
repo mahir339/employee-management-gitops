@@ -1,4 +1,4 @@
-# Employee Management: GitOps repository (G-3 + G-4, Variant M)
+# Employee Management: GitOps repository (G-3, G-4, G-5, Variant M)
 
 Separate GitOps configuration repo for the Employee Management app. It says **what runs in
 each environment**; Argo CD makes the cluster match it. The app code and the Helm chart live in
@@ -23,10 +23,22 @@ and the application on a fresh kind cluster.
 and Argo CD UI answer HTTP 200 through the new ingress-nginx, and `kubectl top` works through the
 new metrics-server. Details: [G-4: cluster bootstrap with an ApplicationSet](#g-4-cluster-bootstrap-with-an-applicationset).
 
+**Task G-5:** CI in the app repo builds, tests, scans and pushes the images, then **opens a PR in
+this repo** that bumps `image.tag`; merging it deploys through Argo CD. **Done When:** end-to-end
+demo from code change to running pod with zero manual `kubectl apply`.
+
+**Status: done.** On 2026-12-29 a code change went from `git push` to a **running pod in about
+5 min 20 s**: CI tested, scanned and pushed the images and opened PR #2 here, the PR was merged,
+and Argo CD rolled the pods. Nobody ran `kubectl apply`; the merge was the only manual step.
+Details: [G-5: CI opens the deploy PR, merge deploys](#g-5-ci-opens-the-deploy-pr-merge-deploys).
+
 ## Evidence
 
 | File | What it proves |
 |---|---|
+| [`docs/evidence/g5-before.txt`](docs/evidence/g5-before.txt) | **G-5:** dev **before** the first CI PR was merged: local kind `1.0.0` images (side-loaded, e.g. `employee-backend:1.0.0`), `/api/version` answers `1.0.0` |
+| [`docs/evidence/g5-after-pr1.txt`](docs/evidence/g5-after-pr1.txt) | **G-5:** the rollout after merging PR #1 (`deploy(dev): employee-mgmt 9be9b47`): Argo CD syncs the new commit and dev switches to the GHCR images tagged with the git SHA, with no `kubectl` |
+| [`docs/evidence/g5-demo.txt`](docs/evidence/g5-demo.txt) | **G-5:** the end-to-end demo: a code change in the app repo → CI → deploy PR here → merge → new pods in dev, with zero manual `kubectl apply` |
 | [`docs/evidence/g4-bootstrap.txt`](docs/evidence/g4-bootstrap.txt) | **G-4:** `./bootstrap-cluster.sh` on the fresh `emp-g4` cluster: Argo CD install, Secret, the **one** root `kubectl apply`, then the 3 generated Applications going from nothing → Synced + Healthy in **65 s** |
 | [`docs/evidence/g4-apps.txt`](docs/evidence/g4-apps.txt) | **G-4:** the root ApplicationSet (`ParametersGenerated=True`, `ResourcesUpToDate=True`); every Application has **ownerReference `ApplicationSet/cluster-bootstrap`**; source, values file and sync policy of each; every resource each one manages |
 | [`docs/evidence/g4-cluster.txt`](docs/evidence/g4-cluster.txt) | **G-4:** Argo CD v3.6.7 pods; ingress-nginx on the `ingress-ready` control-plane node; metrics-server APIService `Available=True` and `kubectl top nodes/pods`; app pods, migration Job Complete, PVCs Bound, Secret key names only; HTTP 200 for UI, API (6 employees) and Argo CD UI |
@@ -149,7 +161,7 @@ The values files override only what differs from the chart defaults (`helm/emplo
 | PDBs | no | yes | yes |
 | MySQL volume | 1Gi | 2Gi | 5Gi |
 | Nightly backup | off | 03:00, keep 3 | 02:00, keep 14, 5Gi PVC |
-| Image tag | `1.0.0` | `1.0.0` | `1.0.0` |
+| Image tag | CI-managed: `ghcr.io/mahir339/employee-*:<git sha>` | `1.0.0` (local kind images on `emp-week2`) | `1.0.0` (local kind images on `emp-week2`) |
 
 **Where the per-environment values live:** these `envs/*/values.yaml` are what's **deployed**.
 The chart also has `values-dev|stg|prod.yaml` (from G-1); those are only used by `helm/verify.sh`
@@ -326,11 +338,164 @@ Deleting the root deletes the generated Applications (they carry an `ownerRefere
   hand-applied `apps/stg.yaml` / `apps/prod.yaml` on `emp-week2`; to manage them here too, add two
   list elements.
 
+## G-5: CI opens the deploy PR, merge deploys
+
+The app repo's workflow
+[`.github/workflows/ci-gitops.yml`](https://github.com/mahir339/employee-management-k8s/blob/main/.github/workflows/ci-gitops.yml)
+tests, builds, scans and pushes the images, and its last job (`gitops-pr`) opens a PR **in this
+repo**. Merging that PR is the deployment. The job-by-job explanation of the workflow is in the
+app repo: [`docs/g5-ci-gitops.md`](https://github.com/mahir339/employee-management-k8s/blob/main/docs/g5-ci-gitops.md).
+This section covers the part that happens here.
+
+```mermaid
+sequenceDiagram
+    actor dev as Developer
+    participant app as employee-management-k8s (app repo)
+    participant ci as GitHub Actions (ci-gitops)
+    participant ghcr as GHCR
+    participant gitops as employee-management-gitops (this repo)
+    participant argo as Argo CD (employee-mgmt-dev on emp-g4)
+    participant pods as Pods (ns employee-mgmt-dev)
+    dev->>app: push to main (backend/, frontend/ or the workflow)
+    app->>ci: start ci-gitops
+    ci->>ci: tests, build both images, Trivy scan
+    ci->>ghcr: push employee-backend and employee-frontend, tag = full git SHA
+    ci->>gitops: branch ci/dev-SHORT, commit envs/dev/values.yaml, open PR
+    dev->>gitops: review and merge the PR into main
+    argo->>gitops: poll main (every 120 s + up to 60 s jitter)
+    argo->>pods: render chart + apply, rolling update, new db-migrate Job
+    pods->>ghcr: pull the images with the new tag
+```
+
+Nobody runs `kubectl` in this flow: the only change anyone makes is a Git merge.
+
+### What a CI PR looks like
+
+| Field | Value |
+|---|---|
+| Branch | `ci/dev-<short sha>` (first 7 characters of the app commit) |
+| Title | `deploy(dev): employee-mgmt <short sha>` |
+| Commit | by `github-actions[bot]`: `chore(dev): deploy <short> (image.tag <sha>)` |
+| Files | **only** `envs/dev/values.yaml` |
+| Body | both image refs, the app commit message, the workflow run URL |
+| Opened when | a push to the app repo's `main` touches `backend/`, `frontend/` or the workflow, and tests, build, Trivy scan and both pushes all passed. PRs to the app repo run the checks but push nothing and open no PR here |
+| Auth | fine-grained token, Actions secret `GITOPS_TOKEN` in the app repo: **only this repository**, Contents read/write + Pull requests read/write. It can't touch anything else |
+
+CI sets exactly these three lines under `image:` in `envs/dev/values.yaml` (values as merged in
+PR #1; the comment is only added here):
+
+```yaml
+image:
+  tag: "9be9b47de9f2741494449651fab637db4fdbf0c4"   # full git SHA of the app commit
+  backend: ghcr.io/mahir339/employee-backend
+  frontend: ghcr.io/mahir339/employee-frontend
+```
+
+Both images get the same tag: one app commit = one tag. **PR #1**
+(`deploy(dev): employee-mgmt 9be9b47`) was the first one; it also switched dev from the local
+kind images (`employee-backend:1.0.0`, side-loaded) to GHCR, which is why CI sets the two image
+lines too. In that PR `yq` also reformatted the file once (removed blank lines, the spacing of one
+comment); that's cosmetic, and later PRs change only the `tag` line.
+
+### Review and merge
+
+1. Check that the diff touches only `envs/dev/values.yaml` and that the tag is the app commit named
+   in the PR body. The linked workflow run is green by construction: the PR is only opened after
+   tests, scan and push succeeded.
+2. Merge. Either in the GitHub UI, or from the terminal as a fast-forward of `main` (that's how
+   PR #1 was merged; GitHub then shows the PR as merged):
+
+```bash
+cd ~/k8s-week2-employee-mgmt/employee-management-gitops
+git fetch origin
+git switch main
+git merge --ff-only origin/ci/dev-<short sha>
+git push origin main
+```
+
+### How long until it's live
+
+Argo CD's `employee-mgmt-dev` Application (generated by the G-4 ApplicationSet on `emp-g4`) tracks
+this repo's `main`. It notices the merge commit within **about 2–3 minutes** (reconcile every
+120 s + up to 60 s jitter, see [How fast is "within ~3 minutes"?](#how-fast-is-within-3-minutes)),
+or right away with `argocd app get employee-mgmt-dev --refresh`. It then renders the chart with
+the new tag and rolls the pods. To watch it (read-only):
+
+```bash
+argocd app get employee-mgmt-dev
+kubectl -n employee-mgmt-dev get pods,jobs
+curl -s http://api.emp.dev.localtest.me:8080/api/version   # was 1.0.0 before G-5
+```
+
+CI passes the git SHA to both image builds as the `APP_VERSION` build arg.
+
+**Migration Job:** chart 0.2.0 (app repo) names the migration Job `db-migrate-<tag>`, so every
+deploy runs a **fresh** migration Job and Argo CD prunes the old one (a Job's pod template is
+immutable, so the same Job can't be updated to a new image). Verified: Argo CD replaced
+`db-migrate` with `db-migrate-1-0-0` by itself.
+
+### Promotion to stg and prod
+
+CI only ever bumps **dev**. To promote, open a normal PR that copies the tested `image.tag` (and
+the two image repo lines `image.backend` / `image.frontend`) from `envs/dev/values.yaml` into
+`envs/stg/values.yaml`, later `envs/prod/values.yaml`. Merging it is a **human decision**, and
+Argo CD deploys it exactly like dev. The image is not rebuilt: stg and prod run the same image
+that was tested in dev.
+
+### Rollback
+
+`git revert` the deploy commit in this repo and push it to `main` (or open a PR with the revert).
+Argo CD syncs back to the previous tag within the same 2–3 minutes. The app code isn't touched.
+
+### Why a PR instead of CI committing to `main`
+
+| Reason | What the PR gives |
+|---|---|
+| Review / approval gate | A person decides when an environment changes. CI only pushes `ci/dev-*` branches, never `main` |
+| Audit trail | Who merged what and when, which images, the app commit message and the workflow run, all in one place |
+| Easy revert | One deploy = one commit, so `git revert` (or GitHub's Revert button) undoes exactly that deploy |
+
+### Why only dev is automatic
+
+dev is where every change lands first, so it gets fast feedback. stg and prod should only get a
+tag that has already run in dev, and only when someone decides so; an automatic bump there would
+send every commit on `main` straight to production. Promoting by PR keeps that decision in Git,
+with the same review, audit trail and revert.
+
+### Demo results
+
+A one-line code change in the app repo (`/api/version` also returns the service name, plus its
+test), from push to running pod, on 2026-12-29 ([`g5-demo.txt`](docs/evidence/g5-demo.txt)):
+
+| Time (UTC) | Since push | Step |
+|---|---|---|
+| 04:38:17 | 0 | `git push` of app commit `4049e7d` to `main` |
+| 04:42:47 | +4 min 30 s | CI done: 16 backend + 7 frontend tests, both images built, Trivy clean, `ghcr.io/mahir339/employee-{backend,frontend}:4049e7d…` on GHCR |
+| 04:42:49 | +4 min 32 s | CI pushed branch `ci/dev-4049e7d` and opened **PR #2** here; its diff is the `tag` line only |
+| 04:42:50 | +4 min 33 s | PR #2 merged (fast-forward of `main`) |
+| 04:43:15 | +4 min 58 s | Argo CD synced `employee-mgmt-dev` to GitOps commit `1cb69b2` (its poll came 25 s after the merge) |
+| 04:43:39 | **+5 min 22 s** | **Synced + Healthy**: new backend and frontend pods on the GHCR images, Job `db-migrate-4049e7d…` Complete |
+
+Proof that the running pod is that commit:
+
+```
+GET http://api.emp.dev.localtest.me:8080/api/version
+{"service":"employee-directory-api","version":"4049e7d064b10629205b0c37625fce92d7a8c667","pod":"backend-64d46d45df-gvjkx"}
+```
+
+The new `service` field is the code change, and `version` is the commit SHA CI baked into the
+image. UI and API answered HTTP 200 afterwards.
+
+Before the demo, **PR #1** switched dev from the local `1.0.0` images to GHCR
+([`g5-before.txt`](docs/evidence/g5-before.txt), [`g5-after-pr1.txt`](docs/evidence/g5-after-pr1.txt)):
+merged 04:33:45Z, Argo CD synced at 04:36:43Z (2 min 58 s later, a normal poll interval), dev
+Healthy at 04:37:03Z on `ghcr.io/mahir339/employee-*:9be9b47…`.
+
 ## Known limits (handled in later tasks)
 
-- **G-5**: images are still local kind tags (`employee-backend:1.0.0`); CI will push SHA tags to
-  GHCR and open a PR here to bump `image.tag`.
-- **G-7**: `db-migrate` is still a plain Job (immutable), so a new image tag would need the old Job
-  deleted; it becomes a PreSync hook.
+- **G-7**: `db-migrate` is still a plain Job. Since chart 0.2.0 it's named `db-migrate-<tag>`, so
+  each new tag gets a fresh Job and Argo CD prunes the old one; in G-7 it becomes a PreSync hook.
+- stg/prod still use local kind images on the stopped `emp-week2` cluster; promoting them means
+  copying the dev tag + GHCR image lines by PR.
 - The Secret is created by hand once per namespace. Sealed Secrets or External Secrets would bring
   it under GitOps too; out of scope here.

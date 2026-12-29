@@ -1,0 +1,86 @@
+# G-5 demo: code change -> running pod, 2026-12-29 (UTC times)
+
+== 0. the code change (backend/main.py + its test)
+diff --git a/backend/main.py b/backend/main.py
+index efc0109..352cef7 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -186,7 +186,8 @@ def delete_employee(employee_id: int):
+ 
+ @app.get("/api/version")
+ def version():
+-    return {"version": APP_VERSION, "pod": socket.gethostname()}
++    # version = git commit SHA the image was built from (CI passes it as APP_VERSION)
++    return {"service": "employee-directory-api", "version": APP_VERSION, "pod": socket.gethostname()}
+ 
+ 
+ @app.get("/health")
+diff --git a/backend/tests/test_api.py b/backend/tests/test_api.py
+index 3bd971a..936ddc3 100644
+--- a/backend/tests/test_api.py
++++ b/backend/tests/test_api.py
+@@ -147,6 +147,7 @@ def test_health_is_ok_without_dependencies(client):
+ def test_version_reports_the_build_version(client, monkeypatch):
+     monkeypatch.setattr(main, "APP_VERSION", "abc1234")
+     body = client.get("/api/version").json()
++    assert body["service"] == "employee-directory-api"
+     assert body["version"] == "abc1234"
+     assert body["pod"]
+ 
+
+== 1. tests pass locally
+16 passed in 0.44s
+
+== 2. [04:38:14Z +17s] commit + Gitleaks + push to the app repo
+gitleaks: no leaks found
+pushed 4049e7d064b10629205b0c37625fce92d7a8c667  (4049e7d feat(api): /api/version also reports the service name (G-5 demo))
+
+== 3. waiting for CI: SHA-tagged images on GHCR
+(while polling, one GHCR token request returned a non-JSON reply; the next poll worked)
+[04:42:47Z +270s] ghcr.io/mahir339/employee-backend:4049e7d064b10629205b0c37625fce92d7a8c667 exists
+[04:42:48Z +271s] ghcr.io/mahir339/employee-frontend:4049e7d064b10629205b0c37625fce92d7a8c667 exists
+
+== 4. waiting for CI to open the PR (branch ci/dev-4049e7d in the GitOps repo)
+[04:42:49Z +272s] branch ci/dev-4049e7d pushed by CI, PR opened
+PR commit: 1cb69b2 chore(dev): deploy 4049e7d (image.tag 4049e7d064b10629205b0c37625fce92d7a8c667)
+diff --git a/envs/dev/values.yaml b/envs/dev/values.yaml
+index f70a8a2..4ec2951 100644
+--- a/envs/dev/values.yaml
++++ b/envs/dev/values.yaml
+@@ -1,7 +1,7 @@
+ # dev: namespace employee-mgmt-dev. Smallest footprint: 1 pod each, no HPA,
+ # no PDBs (with 1 pod, minAvailable 1 would block every node drain), no backups.
+ image:
+-  tag: "9be9b47de9f2741494449651fab637db4fdbf0c4"
++  tag: "4049e7d064b10629205b0c37625fce92d7a8c667"
+   backend: ghcr.io/mahir339/employee-backend
+   frontend: ghcr.io/mahir339/employee-frontend
+ ingress:
+
+== 5. [04:42:50Z +273s] merge the PR (fast-forward main of the GitOps repo)
+merged: 1cb69b2 chore(dev): deploy 4049e7d (image.tag 4049e7d064b10629205b0c37625fce92d7a8c667)
+
+== 6. Argo CD deploys it (we only watch)
+
+# AFTER merge - watching from 2026-12-29T04:42:53Z for backend image ghcr.io/mahir339/employee-backend:4049e7d064b10629205b0c37625fce92d7a8c667
+[04:42:54Z +1s] Synced/Healthy gitops-rev=7342e6c0841bb5b7ab85f640034514218dcc82b8 backend-image=employee-backend:9be9b47de9f2741494449651fab637db4fdbf0c4 updated/ready=1/1
+[04:43:16Z +23s] Synced/Progressing gitops-rev=1cb69b23c739e225083f104915598270825b09bb backend-image=employee-backend:4049e7d064b10629205b0c37625fce92d7a8c667 updated/ready=1/1
+[04:43:39Z +46s] Synced/Healthy gitops-rev=1cb69b23c739e225083f104915598270825b09bb backend-image=employee-backend:4049e7d064b10629205b0c37625fce92d7a8c667 updated/ready=1/1
+
+DEPLOYED after 46s of watching
+
+app employee-mgmt-dev: Synced/Healthy  revisions=["4049e7d064b10629205b0c37625fce92d7a8c667","1cb69b23c739e225083f104915598270825b09bb"]
+POD                                                         IMAGE                                                                         PHASE
+backend-64d46d45df-gvjkx                                    ghcr.io/mahir339/employee-backend:4049e7d064b10629205b0c37625fce92d7a8c667    Running
+db-migrate-4049e7d064b10629205b0c37625fce92d7a8c667-vp26v   ghcr.io/mahir339/employee-backend:4049e7d064b10629205b0c37625fce92d7a8c667    Succeeded
+frontend-7d45597d69-m6sbz                                   ghcr.io/mahir339/employee-frontend:4049e7d064b10629205b0c37625fce92d7a8c667   Running
+mysql-0                                                     mysql:8.4                                                                     Running
+redis-0                                                     redis:7.4-alpine                                                              Running
+NAME                                                  STATUS     COMPLETIONS   DURATION   AGE
+db-migrate-4049e7d064b10629205b0c37625fce92d7a8c667   Complete   1/1           20s        25s
+GET /api/version -> {"service":"employee-directory-api","version":"4049e7d064b10629205b0c37625fce92d7a8c667","pod":"backend-64d46d45df-gvjkx"}
+GET UI / -> 200   GET /api/employees -> 200
+
+Argo CD history (operation that deployed it):
+  id=2 deployedAt=2026-12-29T04:36:43Z revisions=["9be9b47de9f2741494449651fab637db4fdbf0c4","7342e6c0841bb5b7ab85f640034514218dcc82b8"]
+  id=3 deployedAt=2026-12-29T04:43:15Z revisions=["4049e7d064b10629205b0c37625fce92d7a8c667","1cb69b23c739e225083f104915598270825b09bb"]
