@@ -1,7 +1,7 @@
 # dev: namespace employee-mgmt-dev. Smallest footprint: 1 pod each, no HPA,
 # no PDBs (with 1 pod, minAvailable 1 would block every node drain), no backups.
 image:
-  tag: "9be9b47de9f2741494449651fab637db4fdbf0c4"
+  tag: "4049e7d064b10629205b0c37625fce92d7a8c667"
   backend: ghcr.io/mahir339/employee-backend
   frontend: ghcr.io/mahir339/employee-frontend
 ingress:
